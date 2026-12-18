@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, model, history_link, add_link, heat_link %}
+{% block content %}
+{% if heat %}
+<div class="board">
+  <aside aria-labelledby="recent">
+    <div class="side-head">
+      <h2 id="recent">Последние заезды</h2>
+      <a class="link" href="{{ url_for('listing', section='heats') }}" aria-label="Все заезды">Все {{ icon('next') }}</a>
+    </div>
+    <div class="heat-list">
+      {% for h in recent %}
+        <a class="heat" href="{{ url_for('home', heat=h.id) }}"{% if h.id == heat.id %} aria-current="true"{% endif %}>
+          <span class="heat-top"><b>№&nbsp;{{ h.id }}</b>
+            <time datetime="{{ h.started_at.isoformat() }}">{{ h.started_at|date_time('compact') }}</time>
+          </span>
+          <span class="track-name">{{ h.track_name }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </aside>
+  <section class="panel timing" aria-labelledby="track">
+    <div class="race-head">
+      <div class="race">
+        <div class="eyebrow"><i class="stripe" aria-hidden="true"></i>Заезд №&nbsp;{{ heat.id }}</div>
+        <h2 id="track">{{ heat.track_name }}</h2>
+        <div class="meta">
+          <time datetime="{{ heat.started_at.isoformat() }}">{{ heat.started_at|date_time('long') }}</time>
+          <span>{{ heat.length_m }}&nbsp;м</span>
+          <span>{{ rows|length }}&nbsp;{{ {'one':'пилот','few':'пилота','many':'пилотов'}[plural(rows|length)] }}</span>
+        </div>
+      </div>
+      <div class="record">
+        <h3 class="eyebrow">{{ icon('cup') }}Рекорд трассы</h3>
+        {% if records %}
+          <strong>{{ records[0].ms|seconds }}<small>&nbsp;с</small></strong>
+          {% for r in records %}
+            <div class="holder">{{ history_link(r.full_name, r.driver_id) }} <span>·</span>
+              <a class="link" aria-label="Протокол заезда № {{ r.heat_id }}" href="{{ url_for('home', heat=r.heat_id) }}">№&nbsp;{{ r.heat_id }}</a>
+            </div>
+          {% endfor %}
+        {% else %}
+          <span class="muted">Пока нет результатов</span>
+        {% endif %}
+      </div>
+    </div>
+    {% if rows %}
+    <table class="timing-table" aria-label="Места по лучшему времени круга, заезд № {{ heat.id }}">
+      <thead>
+        <tr>
+          <th class="place" scope="col">Место</th>
+          <th scope="col">Пилот</th>
+          <th class="wide" scope="col">Карт</th>
+          <th class="wide num" scope="col">Круги</th>
+          <th class="num" scope="col">Лучший круг, с</th>
+          <th class="wide num" scope="col">Отставание, с</th>
+          <th scope="col" class="action"><span class="sr-only">Изменение</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr{% if r.place == 1 %} class="first"{% endif %}>
+            <td class="place"><span class="rank">{{ r.place }}</span></td>
+            <th scope="row">{{ history_link(r.full_name, r.driver_id) }}
+              <span class="pilot-id">№&nbsp;{{ r.driver_id }}</span>
+              <small class="narrow">Карт №&nbsp;{{ r.kart_no }} · {{ model(r) }}<br>Круги · {{ r.laps }}</small>
+            </th>
+            <td class="wide kart">№&nbsp;{{ r.kart_no }}<small>{{ model(r) }}</small></td>
+            <td class="wide num">{{ r.laps }}</td>
+            <td class="num lap">{{ r.best_lap_ms|seconds }}
+              <small class="narrow">{% if r.gap_ms %}+{{ r.gap_ms|seconds }}{% else %}Лидер{% endif %}</small>
+            </td>
+            <td class="wide num gap">{% if r.gap_ms %}+{{ r.gap_ms|seconds }}{% else %}—{% endif %}</td>
+            <td class="action">
+              <a class="tool" aria-label="Изменить результат, {{ r.full_name }}, № {{ r.driver_id }}"
+                 href="{{ url_for('edit', section='results', key=row_key('results', r), source='home', heat=heat.id) }}">
+                {{ icon('edit') }}<span>Изменить</span>
+              </a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="empty">
+        <h3>Протокол пока пуст</h3>
+        <p>Добавьте первый результат, чтобы рассчитать места и отставание.</p>
+      </div>
+    {% endif %}
+    <div class="panel-foot">
+      <a class="link" href="{{ url_for('listing', section='results', heat=heat.id) }}">Все результаты заезда {{ icon('next') }}</a>
+      {{ add_link('results', {'source':'home', 'heat':heat.id}) }}
+    </div>
+  </section>
+</div>
+{% else %}
+  <section class="panel empty">
+    <h2>Пока нет заездов</h2>
+    <p>Для первого протокола выберите трассу и укажите время старта.</p>
+    {{ add_link('heats') }}
+  </section>
+{% endif %}
+{% endblock %}

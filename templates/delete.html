@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "ui.html" import csrf, icon %}
+{% block content %}
+<dialog open class="confirm panel" aria-labelledby="question" aria-describedby="record">
+  <h2 id="question">{{ 'Удаление невозможно' if error else 'Удалить ' ~ item ~ '?' }}</h2>
+  <p id="record">{{ name }}</p>
+  {% if error %}
+    <p role="alert" class="field-error">{{ icon('alert') }}{{ error }}</p>
+    <a class="button dark" data-cancel href="{{ back }}">Вернуться к списку</a>
+  {% else %}
+    <p class="muted">После подтверждения восстановить запись из приложения нельзя.</p>
+    <form method="post" class="tools">
+      {{ csrf() }}
+      <a class="button" data-cancel href="{{ back }}">Отмена</a>
+      <button class="button remove" type="submit" data-busy="Удаление…">{{ icon('delete') }}Удалить {{ item }}</button>
+    </form>
+  {% endif %}
+</dialog>
+{% endblock %}

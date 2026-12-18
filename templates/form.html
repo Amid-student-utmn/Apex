@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, csrf %}
+{% block content %}
+{% set hints = {
+  'best_lap_ms': 'Например, 42,318 или 42.318. До трёх знаков.',
+  'started_at': 'Укажите местное время картинг-центра.',
+  'full_name': 'Для различения тёзок каждому пилоту присваивается номер.',
+  'laps': 'Укажите целое число больше нуля.'
+} %}
+{% set missing = namespace(any=false) %}
+<div class="editor">
+  <a class="link return" href="{{ back }}">{{ icon('back') }}{{ 'К протоколу' if request.args.get('source') == 'home' else 'К списку' }}</a>
+  <form class="panel entry" method="post" novalidate autocomplete="off" data-editor>
+    {{ csrf() }}
+    <div class="form-head">
+      <h2><i class="stripe" aria-hidden="true"></i>{{ table.title }}</h2>
+      <span class="muted">Все поля обязательны</span>
+    </div>
+    <div class="fields">
+      {% for field in table.fields %}
+        {% set value = values.get(field, '') %}
+        {% set error = errors.get(field) %}
+        {% set hint = hints.get(field) %}
+        {% set linked = field in options %}
+        {% set info = field ~ '-error' if error else field ~ '-hint' if hint else '' %}
+        <div class="field{% if field == 'heat_id' or table.fields|length == 1 %} full{% endif %}">
+          <label for="{{ field }}">{{ 'Карт' if field == 'kart_no' and linked else labels[field] }}</label>
+          {% if linked %}
+            <select id="{{ field }}" name="{{ field }}" required autocomplete="off"
+                    {% if error %}aria-invalid="true" aria-describedby="{{ info }}"{% endif %}>
+              <option value="">Выберите {{ tables[references[field]].item }}…</option>
+              {% if value and value not in options[field]|map('first')|list %}
+                <option value="{{ value }}" selected>Недоступная запись № {{ value }}</option>
+              {% endif %}
+              {% for code, text in options[field] %}
+                <option value="{{ code }}"{% if value == code %} selected{% endif %}>{{ text }}</option>
+              {% endfor %}
+            </select>
+            {% if not options[field] %}
+              {% set missing.any = true %}
+              <p class="hint">Список пуст. <a class="link" href="{{ url_for('edit', section=references[field]) }}">Добавить {{ tables[references[field]].item }}</a></p>
+            {% endif %}
+          {% else %}
+            <input name="{{ field }}" id="{{ field }}" value="{{ value }}" required autocomplete="off"
+              {% if field == 'started_at' %}type="datetime-local" step="1" min="0001-01-01T00:00" max="9999-12-31T23:59:59"
+              {% elif field == 'best_lap_ms' %}type="text" inputmode="decimal" spellcheck="false" placeholder="42,318…"
+              {% elif field in ('laps','length_m','kart_no') %}type="number" inputmode="numeric" step="1" min="1" max="2147483647" spellcheck="false"
+              {% else %}type="text" spellcheck="false"
+              {% endif %}
+              {% if info %}aria-describedby="{{ info }}"{% endif %}
+              {% if error %}aria-invalid="true"{% endif %}>
+          {% endif %}
+          {% if error %}
+            <p class="field-error" id="{{ field }}-error" aria-live="polite">{{ icon('alert') }}{{ error }}</p>
+          {% elif hint %}
+            <p class="hint" id="{{ field }}-hint">{{ hint }}</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="form-foot">
+      {% if not missing.any %}
+        <button class="button primary" type="submit" data-busy="Сохранение…">{{ icon('check') }}Сохранить {{ table.item }}</button>
+      {% endif %}
+      <a class="button" href="{{ back }}">Отмена</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

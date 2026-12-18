@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "ui.html" import icon, add_link, history_link, heat_link, model %}
+{% set headings = {
+  'heats': ['Заезд', 'Дата и время', 'Трасса', 'Пилоты'],
+  'results': ['Заезд', 'Пилот', 'Карт', 'Круги', 'Лучший круг, с'],
+  'drivers': ['Код', 'ФИО пилота', 'Статистика'],
+  'tracks': ['Код', 'Трасса', 'Длина, м', 'Протоколы'],
+  'karts': ['Номер карта', 'Производитель', 'Модель'],
+  'kart_models': ['Код', 'Производитель', 'Модель']
+} %}
+{% block content %}
+<section class="panel" aria-label="{{ title }}">
+  <div class="toolbar">
+    <div class="count">Записей <b>{{ total }}</b></div>
+    {{ add_link(section, state) }}
+  </div>
+  {% if section in ('drivers','heats','results') %}
+    <form class="filters" method="get" autocomplete="off" aria-label="Фильтры">
+      {% if section in ('drivers', 'results') %}
+        <div class="field">
+          <label for="q">Поиск пилота</label>
+          <input id="q" type="search" name="q" value="{{ filters.q|default('') }}" spellcheck="false"
+                 placeholder="Например, Орлов…" autocomplete="off">
+        </div>
+      {% endif %}
+      {% if section in ('heats','results') %}
+        <div class="field">
+          <label for="track">Трасса</label>
+          <select name="track" id="track" autocomplete="off">
+            <option value="">Все трассы</option>
+            {% for t in tracks %}
+              <option value="{{ t.id }}"{% if filters.track == t.id %} selected{% endif %}>{{ t.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+      {% if section == 'results' %}
+        <div class="field heat-filter">
+          <label for="heat">Заезд</label>
+          <select name="heat" id="heat" autocomplete="off">
+            <option value="">Все заезды</option>
+            {% for h in heats %}
+              <option value="{{ h.id }}"{% if filters.heat == h.id %} selected{% endif %}>{{ label('heats', h) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+      <button class="button dark" type="submit">{{ 'Найти' if section == 'drivers' else 'Применить' }}</button>
+      {% if filters %}<a class="link" href="{{ url_for('listing', section=section) }}">Сбросить</a>{% endif %}
+    </form>
+  {% endif %}
+  {% if rows %}
+  <table class="data" aria-label="{{ title }}">
+    <thead>
+      <tr>
+        {% for col in headings[section] %}<th scope="col">{{ col }}</th>{% endfor %}
+        <th class="action" scope="col">Действия</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+        {% set key = row_key(section, r) %}
+        {% set name = label(section,r) %}
+        <tr>
+          {% if section == 'heats' %}
+            <th scope="row">{{ heat_link(r.id) }}</th>
+            <td data-label="Старт"><time datetime="{{ r.started_at.isoformat() }}">{{ r.started_at|date_time }}</time></td>
+            <td data-label="Трасса">{{ r.track_name }}</td>
+            <td data-label="Пилоты"><a class="link" href="{{ url_for('listing', section='results', heat=r.id) }}" aria-label="Результаты заезда № {{ r.id }}, пилотов {{ r.participants }}">{{ r.participants }} {{ icon('next') }}</a></td>
+          {% elif section == 'results' %}
+            <th scope="row">{{ heat_link(r.heat_id) }}<small>{{ r.track_name }} · {{ r.started_at|date_time }}</small></th>
+            <td data-label="Пилот">{{ history_link(r.full_name,r.driver_id) }} <span class="pilot-id">№&nbsp;{{ r.driver_id }}</span></td>
+            <td data-label="Карт">№&nbsp;{{ r.kart_no }} <small>{{ model(r) }}</small></td>
+            <td data-label="Круги">{{ r.laps }}</td>
+            <td data-label="Лучший круг, с" class="lap">{{ r.best_lap_ms|seconds }}</td>
+          {% elif section == 'drivers' %}
+            <th scope="row">№&nbsp;{{ r.id }}</th>
+            <td data-label="ФИО пилота">{{ r.full_name }}</td>
+            <td data-label="Статистика"><a class="link" href="{{ url_for('stats', view='history', driver=r.id) }}" aria-label="История заездов — {{ name }}">История заездов {{ icon('next') }}</a></td>
+          {% elif section == 'tracks' %}
+            <th scope="row">№&nbsp;{{ r.id }}</th>
+            <td data-label="Трасса">{{ r.name }}</td>
+            <td data-label="Длина, м">{{ r.length_m }}</td>
+            <td data-label="Протоколы"><a class="link" href="{{ url_for('listing', section='heats', track=r.id) }}" aria-label="Заезды — {{ r.name }}">Заезды {{ icon('next') }}</a></td>
+          {% else %}
+            <th scope="row">№&nbsp;{{ key }}</th>
+            <td data-label="Производитель" translate="no">{{ r.manufacturer }}</td>
+            <td data-label="Модель" translate="no">{{ r.model_name }}</td>
+          {% endif %}
+          <td class="action">
+            <div class="tools">
+              <a class="tool" href="{{ url_for('edit', section=section, key=key, **state) }}"
+                 aria-label="Изменить {{ table.item }} — {{ name }}">{{ icon('edit') }}Изменить</a>
+              <a class="tool danger" href="{{ url_for('delete', section=section, key=key, **state) }}"
+                 aria-label="Удалить {{ table.item }} — {{ name }}">{{ icon('delete') }}Удалить</a>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if pages > 1 %}
+    <nav class="pages" aria-label="Страницы списка">
+      {% if page > 1 %}
+        <a class="link" href="{{ url_for('listing', section=section, page=page-1, **filters) }}">{{ icon('back') }} Назад</a>
+      {% endif %}
+      <span aria-current="page">Страница {{ page }} из {{ pages }}</span>
+      {% if page < pages %}
+        <a class="link" href="{{ url_for('listing', section=section, page=page+1, **filters) }}">Далее {{ icon('next') }}</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+  {% else %}
+    <div class="empty">
+      {% if filters %}
+        <h2>Совпадений нет</h2><p>Измените условия поиска или сбросьте фильтры.</p>
+      {% else %}
+        <h2>Список пока пуст</h2><p>Нажмите «Добавить {{ table.item }}», чтобы создать первую запись.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% from "ui.html" import icon, nav_link %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f1f3f5">
+  <title>{{ title }} — Apex</title>
+  <link rel="icon" href="{{ url_for('static', filename='apex-logo.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <a href="#content" class="skip">К содержимому</a>
+  <header class="mast">
+    <div class="wrap top">
+      <a class="brand" href="{{ url_for('home') }}" translate="no">
+        <img src="{{ url_for('static', filename='apex-logo.png') }}" alt="Apex"
+             width="2172" height="724" fetchpriority="high">
+      </a>
+      <h1>{{ title }}</h1>
+    </div>
+    <nav aria-label="Основные разделы">
+      <div class="wrap menu">
+        {{ nav_link('home', url_for('home'), 'Главная', section) }}
+        {% for key, item in tables.items() %}
+          {{ nav_link(key, url_for('listing', section=key), 'Модели' if key == 'kart_models' else item.title, section) }}
+        {% endfor %}
+        {{ nav_link('stats', url_for('stats'), 'Статистика', section) }}
+      </div>
+    </nav>
+  </header>
+  <main class="wrap" id="content" tabindex="-1">
+    {% for message in get_flashed_messages() %}
+      <p class="notice" role="status" aria-live="polite">{{ icon('check') }}{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "ui.html" import model, history_link, heat_link %}
+{% block content %}
+<section class="panel" aria-label="Статистика центра">
+  <nav class="tabs" aria-label="Виды статистики">
+    {% for key, name in [('records','Рекорды трасс'), ('history','История пилота'), ('usage','Загрузка картов')] %}
+      <a href="{{ url_for('stats', view=key) }}"{% if key == view %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+  {% if view == 'history' and drivers %}
+    <form class="filters" method="get">
+      <input type="hidden" name="view" value="history">
+      <div class="field">
+        <label for="driver">Пилот</label>
+        <select id="driver" name="driver" autocomplete="off">
+          {% for d in drivers %}
+            <option value="{{ d.id }}"{% if driver_id == d.id %} selected{% endif %}>{{ label('drivers',d) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="button dark">Показать историю</button>
+    </form>
+  {% endif %}
+  {% if rows %}
+    {% set headings = {
+      'records': ['Трасса', 'Длина, м', 'Пилот', 'Протокол', 'Рекорд, с'],
+      'history': ['Протокол', 'Дата и время', 'Трасса', 'Карт', 'Круги', 'Лучший круг, с'],
+      'usage': ['Карт', 'Модель', 'Число заездов']
+    } %}
+    <table class="data stats" aria-label="{{ {'records':'Рекорды трасс','history':'История пилота','usage':'Загрузка картов'}[view] }}">
+      <thead><tr>{% for col in headings[view] %}<th scope="col">{{ col }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          {% if view == 'records' %}
+            <th scope="row">{{ r.name }}</th>
+            <td data-label="Длина, м">{{ r.length_m }}</td>
+            {% if r.ms %}
+              <td data-label="Пилот">{{ history_link(r.full_name, r.driver_id) }} <span class="pilot-id">№&nbsp;{{ r.driver_id }}</span></td>
+              <td data-label="Протокол">{{ heat_link(r.heat_id) }}</td>
+              <td data-label="Рекорд, с" class="lap best">{{ r.ms|seconds }}</td>
+            {% else %}
+              <td colspan="3">Пока нет результатов</td>
+            {% endif %}
+          {% elif view == 'history' %}
+            <th scope="row">{{ heat_link(r.heat_id) }}</th>
+            <td data-label="Старт"><time datetime="{{ r.started_at.isoformat() }}">{{ r.started_at|date_time }}</time></td>
+            <td data-label="Трасса">{{ r.track_name }}</td>
+            <td data-label="Карт">№&nbsp;{{ r.kart_no }} <small>{{ model(r) }}</small></td>
+            <td data-label="Круги">{{ r.laps }}</td>
+            <td data-label="Лучший круг, с" class="lap">{{ r.best_lap_ms|seconds }}</td>
+          {% else %}
+            <th scope="row">№&nbsp;{{ r.kart_no }}</th>
+            <td data-label="Модель">{{ model(r) }}</td>
+            <td data-label="Число заездов"><strong>{{ r.starts }}</strong></td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">
+      <h2>{{ 'У пилота пока нет заездов' if drivers else 'Пока нет данных' }}</h2>
+      <p>{{ 'История появится после добавления результата.' if drivers else 'Заполните соответствующий справочник в меню.' }}</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
